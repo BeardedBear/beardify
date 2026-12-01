@@ -466,22 +466,9 @@ playlistStore.clean().finally(() => {
   cursor: grab;
 }
 
-/*
- * `delay: 200` dans dragOptions : 200 ms de pression avant que le drag démarre.
- * Sans retour, c'est 200 ms où rien ne répond. La pochette s'enfonce pendant
- * l'armement, puis se relâche dans la main.
- */
-
 /* stylelint-disable-next-line selector-pseudo-class-no-unknown */
 .draggable-grid :deep(.cover) {
-  transition:
-    box-shadow var(--bd-transition),
-    transform var(--bd-transition-fast);
-}
-
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown */
-.draggable-grid :deep(.album:active .cover) {
-  transform: scale(0.96);
+  transition: box-shadow var(--bd-transition);
 }
 
 /* stylelint-disable-next-line selector-pseudo-class-no-unknown */
@@ -586,11 +573,6 @@ playlistStore.clean().finally(() => {
  * passé à sortable dans dragOptions, qui coupe le glissement des voisins.
  */
 @media (prefers-reduced-motion: reduce) {
-  /* stylelint-disable-next-line selector-pseudo-class-no-unknown */
-  .draggable-grid :deep(.album:active .cover) {
-    transform: none;
-  }
-
   /* stylelint-disable-next-line selector-pseudo-class-no-unknown */
   .draggable-grid :deep(.sortable-drag .visual) {
     animation: none;
