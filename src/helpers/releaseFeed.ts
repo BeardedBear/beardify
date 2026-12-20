@@ -28,16 +28,20 @@ export interface FeedRelease {
   release_key: string;
 }
 
-/** PostgREST's own ceiling is higher, but a two-month window is a few hundred rows. */
-const MAX_ROWS = 1000;
+/**
+ * Supabase caps every response at 1000 rows, and the window outgrew that: two months
+ * of per-genre imports ran to 996 rows and left October 4. So the feed is read in
+ * pages of this size until one comes back short.
+ */
+const PAGE_ROWS = 1000;
 
 const REST_URL = restUrl("releases");
 
 /**
  * Releases published since `since`.
  *
- * The whole window, every genre in it: it runs to a few hundred rows, well inside the
- * cap above, and the page filters what it got. Selecting genres server-side only
+ * The whole window, every genre in it, paged past the row cap above; the page filters
+ * what it got. Selecting genres server-side only
  * bought a smaller payload that was never large, at the price of a feed that could
  * not show what it had not been told to ask for.
  *
@@ -52,12 +56,20 @@ const REST_URL = restUrl("releases");
 export async function getFeedReleases(since: string): Promise<FeedRelease[]> {
   if (!hasSupabase()) throw new Error("The release feed is not configured");
 
-  const params = new URLSearchParams({
-    limit: String(MAX_ROWS),
-    month: `gte.${since}`,
-    order: "month.desc,rating.desc.nullslast",
-    select: "release_key,artist,album,month,genres,rating,cover_url",
-  });
+  const rows: FeedRelease[] = [];
 
-  return http.get(`${REST_URL}?${params}`, { headers: SUPABASE_HEADERS }).json<FeedRelease[]>();
+  for (let offset = 0; ; offset += PAGE_ROWS) {
+    const params = new URLSearchParams({
+      limit: String(PAGE_ROWS),
+      month: `gte.${since}`,
+      offset: String(offset),
+      // release_key last: a total order, so no row lands on two pages or on none.
+      order: "month.desc,rating.desc.nullslast,release_key",
+      select: "release_key,artist,album,month,genres,rating,cover_url",
+    });
+
+    const page = await http.get(`${REST_URL}?${params}`, { headers: SUPABASE_HEADERS }).json<FeedRelease[]>();
+    rows.push(...page);
+    if (page.length < PAGE_ROWS) return rows;
+  }
 }
