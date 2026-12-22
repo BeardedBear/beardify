@@ -27,24 +27,9 @@ import {
 } from "@/helpers/musicbrainz";
 import { notification } from "@/helpers/notifications";
 import { removeDuplicatesAlbums } from "@/helpers/removeDuplicate";
+import { remember } from "@/helpers/requestCache";
 import { isEP, useCheckCompilationAlbum, useCheckLiveAlbum } from "@/helpers/useCleanAlbums";
 import { getWikidataArtist, getWikidataBandMembers, getWikipediaExtract } from "@/helpers/wikidata";
-
-interface DiscographySnapshot {
-  albums: AlbumSimplified[];
-  albumsCompilation: AlbumSimplified[];
-  albumsLive: AlbumSimplified[];
-  artist: Artist;
-  eps: AlbumSimplified[];
-  releaseBaseTitles: Map<string, string>;
-  releaseTypes: Map<string, string>;
-  singles: AlbumSimplified[];
-  timestamp: number;
-}
-
-const CACHE_TTL_MS = 5 * 60 * 1000;
-const CACHE_MAX_ENTRIES = 10;
-const discographyCache = new Map<string, DiscographySnapshot>();
 
 /**
  * Replaced (after `abort()`) by `clean()`, i.e. once per artist-page navigation.
@@ -76,6 +61,19 @@ function buildReleaseLookupMaps(releaseTypes: Map<string, string>, baseTitles: M
         .map(([k, v]) => [k.slice(4), v]),
     ),
   };
+}
+
+/**
+ * GET a Spotify resource that is the same for every user, reusing a recent answer.
+ * Not for the follow status: that one is the user's own and changes from anywhere.
+ */
+function getCached<T>(url: string, signal: AbortSignal): Promise<T> {
+  return remember(`spotify:${url}`, async () => {
+    const { data } = await instance().get<T>(url, { signal });
+    // `instance()` turns an unreadable body into `{}`, which must not be kept as an answer
+    if (!Object.keys(data as object).length) throw new Error(`Empty Spotify response: ${url}`);
+    return data;
+  }, signal);
 }
 
 function lookupReleaseType(
@@ -161,6 +159,7 @@ export const useArtist = defineStore("artist", {
       this.reclassifying = false;
       this.discogsId = null;
       this.relatedArtists = { artists: [] };
+      this.releaseBaseTitles = new Map();
       this.releaseTypes = new Map();
       this.scrolledDown = false;
       this.timelineLoading = true;
@@ -190,7 +189,7 @@ export const useArtist = defineStore("artist", {
     async fetchReleasePage(url: string, fallback: "albums" | "albumsCompilation") {
       const { signal } = navigationController;
       try {
-        const { data } = await instance().get<Paging<AlbumSimplified>>(url, { signal });
+        const data = await getCached<Paging<AlbumSimplified>>(url, signal);
         if (signal.aborted) return;
 
         const buckets: Record<"albums" | "albumsCompilation" | "albumsLive", AlbumSimplified[]> = {
@@ -245,7 +244,7 @@ export const useArtist = defineStore("artist", {
     async getArtist(artistId: string) {
       const { signal } = navigationController;
       try {
-        const { data } = await instance().get<Artist>(`artists/${artistId}`, { signal });
+        const data = await getCached<Artist>(`artists/${artistId}`, signal);
         if (signal.aborted) return;
         this.artist = data;
 
@@ -419,10 +418,7 @@ export const useArtist = defineStore("artist", {
     async getRelatedArtists(artistId: string) {
       const { signal } = navigationController;
       try {
-        const { data } = await instance().get<RelatedArtists>(
-          `artists/${artistId}/related-artists`,
-          { signal },
-        );
+        const data = await getCached<RelatedArtists>(`artists/${artistId}/related-artists`, signal);
         if (signal.aborted) return;
         this.relatedArtists.artists = data.artists.slice(0, 15);
       } catch {
@@ -454,9 +450,9 @@ export const useArtist = defineStore("artist", {
     async getSingles(artistId: string) {
       const { signal } = navigationController;
       try {
-        const { data } = await instance().get<Paging<AlbumSimplified>>(
+        const data = await getCached<Paging<AlbumSimplified>>(
           `artists/${artistId}/albums?market=FR&include_groups=single&limit=50`,
-          { signal },
+          signal,
         );
         if (signal.aborted) return;
 
@@ -500,10 +496,7 @@ export const useArtist = defineStore("artist", {
     async getTopTracks(artistId: string) {
       const { signal } = navigationController;
       try {
-        const { data } = await instance().get<ArtistTopTracks>(
-          `artists/${artistId}/top-tracks?market=FR`,
-          { signal },
-        );
+        const data = await getCached<ArtistTopTracks>(`artists/${artistId}/top-tracks?market=FR`, signal);
         if (signal.aborted) return;
         this.topTracks = data;
       } catch {
@@ -563,24 +556,6 @@ export const useArtist = defineStore("artist", {
       } finally {
         if (!signal.aborted) this.timelineLoading = false;
       }
-    },
-
-    loadDiscographyCache(artistId: string): boolean {
-      const snap = discographyCache.get(artistId);
-      if (!snap || Date.now() - snap.timestamp > CACHE_TTL_MS) {
-        discographyCache.delete(artistId);
-        return false;
-      }
-      this.albums = snap.albums;
-      this.albumsCompilation = snap.albumsCompilation;
-      this.albumsLive = snap.albumsLive;
-      this.artist = snap.artist;
-      this.eps = snap.eps;
-      this.releaseBaseTitles = new Map(snap.releaseBaseTitles);
-      this.releaseTypes = new Map(snap.releaseTypes);
-      this.singles = snap.singles;
-      this.discographyLoading = false;
-      return true;
     },
 
     /**
@@ -678,31 +653,6 @@ export const useArtist = defineStore("artist", {
       const { signal } = navigationController;
       const extract = await this.fetchWikipediaExtract(url, signal);
       if (!signal.aborted) this.wikipediaExtract = extract;
-    },
-
-    saveDiscographyCache(artistId: string): void {
-      if (discographyCache.size >= CACHE_MAX_ENTRIES) {
-        let oldestKey = "";
-        let oldestTime = Infinity;
-        discographyCache.forEach((v, k) => {
-          if (v.timestamp < oldestTime) {
-            oldestTime = v.timestamp;
-            oldestKey = k;
-          }
-        });
-        if (oldestKey) discographyCache.delete(oldestKey);
-      }
-      discographyCache.set(artistId, {
-        albums: [...this.albums],
-        albumsCompilation: [...this.albumsCompilation],
-        albumsLive: [...this.albumsLive],
-        artist: { ...this.artist },
-        eps: [...this.eps],
-        releaseBaseTitles: new Map(this.releaseBaseTitles),
-        releaseTypes: new Map(this.releaseTypes),
-        singles: [...this.singles],
-        timestamp: Date.now(),
-      });
     },
 
     async switchFollow(artistId: string) {

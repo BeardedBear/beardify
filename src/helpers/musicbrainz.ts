@@ -4,6 +4,7 @@ import type { BandMember } from "@/@types/Artist";
 
 import { normalizeString } from "@/helpers/helper";
 import { isTauri } from "@/helpers/platform";
+import { remember } from "@/helpers/requestCache";
 import { sleep } from "@/helpers/sleep";
 
 /**
@@ -409,21 +410,31 @@ async function fetchFromMusicBrainz<T>(
 
   // Every retry goes back through the queue, so tries land at least MIN_REQUEST_INTERVAL_MS
   // apart — the pacing MusicBrainz asks for. Only the transient statuses are retried; anything
-  // else (404, timeout, abort) is final and returns null on the spot.
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    try {
-      return await request();
-    } catch (error) {
-      // Timeouts join the retryable set: MusicBrainz occasionally stalls well past the 10s
-      // client timeout, and the next try normally lands in under a second.
-      if (error instanceof TimeoutError) continue;
+  // else (timeout aside, below) is final.
+  const load = async (): Promise<null | T> => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await request();
+      } catch (error) {
+        const status = error instanceof HTTPError ? error.response.status : 0;
+        // An answer, not a failure: small artists commonly have no Spotify link there
+        if (status === 404) return null;
 
-      const status = error instanceof HTTPError ? error.response.status : 0;
-      if (status !== 502 && status !== 503) return null;
+        // Timeouts join the retryable set: MusicBrainz occasionally stalls well past the 10s
+        // client timeout, and the next try normally lands in under a second.
+        const retryable = error instanceof TimeoutError || status === 502 || status === 503;
+        if (!retryable || attempt >= MAX_ATTEMPTS) throw error;
+      }
     }
-  }
+  };
 
-  return null;
+  // Looked up before the queue: a cached answer must not wait for a slot.
+  const query = new URLSearchParams(Object.entries(searchParams).map(([name, value]) => [name, String(value)]));
+  try {
+    return await remember(`musicbrainz:${path}?${query.toString()}`, load, signal);
+  } catch {
+    return null;
+  }
 }
 
 /**
