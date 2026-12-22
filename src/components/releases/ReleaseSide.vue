@@ -405,7 +405,7 @@ watch(query, () => {
 }
 
 .score {
-  padding: var(--bd-space-3) var(--bd-space-1) var(--bd-space-1);
+  padding: var(--bd-space-3) 0 var(--bd-space-1);
 }
 
 .score-head {
@@ -440,6 +440,9 @@ watch(query, () => {
   --slider-handle-width: 0.9rem;
   --slider-height: 0.25rem;
   --slider-radius: var(--bd-radius-full);
+
+  /* The end handles centre on the track's ends; inset by half a handle so their edges meet the column's. */
+  margin: 0 calc(var(--slider-handle-width) / 2);
 }
 
 /*
@@ -458,7 +461,7 @@ watch(query, () => {
   display: flex;
   flex-direction: column;
   gap: var(--bd-space-1);
-  margin: 0 var(--bd-space-2);
+  margin: 0 var(--bd-space-4);
 }
 
 /* Shared by the chevron and by the empty slot a childless row holds in its
@@ -607,7 +610,7 @@ watch(query, () => {
   align-items: center;
   display: flex;
   gap: var(--bd-space-1);
-  margin: 0 var(--bd-space-2);
+  margin: 0 var(--bd-space-4);
 }
 
 /*
