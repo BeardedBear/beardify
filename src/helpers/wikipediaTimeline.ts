@@ -1,4 +1,5 @@
 import { http } from "@/helpers/http";
+import { remember } from "@/helpers/requestCache";
 
 /**
  * A parsed EasyTimeline band-members graph (the "<timeline>" / "{{#tag:timeline}}"
@@ -104,30 +105,7 @@ export async function getWikipediaTimeline(
   signal?: AbortSignal,
 ): Promise<null | WikiTimeline> {
   try {
-    const urlMatch = wikipediaUrl.match(/https?:\/\/(\w+)\.wikipedia\.org\/wiki\/(.+)/);
-    if (!urlMatch) return null;
-
-    const [, lang, encodedTitle] = urlMatch;
-    const title = decodeURIComponent(encodedTitle);
-
-    const wikitext = await fetchWikitext(lang, title, signal);
-    if (!wikitext) return null;
-
-    const ownBlock = extractTimelineBlock(wikitext);
-    const ownBlockResult = ownBlock ? parseEasyTimeline(ownBlock) : null;
-    if (ownBlockResult) return ownBlockResult;
-
-    // Bands with a large lineup history (e.g. The Smashing Pumpkins) split members out to a
-    // dedicated "List of X band members" article; it holds the full timeline, while the main
-    // article only links to it and lists a short (often incomplete) members summary. Prefer it.
-    const dedicatedTitle = findDedicatedMembersPage(wikitext);
-    if (dedicatedTitle) {
-      const dedicatedWikitext = await fetchWikitext(lang, dedicatedTitle, signal);
-      const dedicatedResult = dedicatedWikitext ? parseWikitextTimeline(dedicatedWikitext) : null;
-      if (dedicatedResult) return dedicatedResult;
-    }
-
-    return parseBandMembersSection(wikitext);
+    return await remember(`wikipedia-timeline:${wikipediaUrl}`, () => loadWikipediaTimeline(wikipediaUrl, signal), signal);
   } catch {
     return null;
   }
@@ -205,6 +183,34 @@ function findDedicatedMembersPage(wikitext: string): null | string {
     ),
   );
   return linkMatch ? linkMatch[1].trim() : null;
+}
+
+/** The uncached work behind {@link getWikipediaTimeline}; throws when a request fails. */
+async function loadWikipediaTimeline(wikipediaUrl: string, signal?: AbortSignal): Promise<null | WikiTimeline> {
+  const urlMatch = wikipediaUrl.match(/https?:\/\/(\w+)\.wikipedia\.org\/wiki\/(.+)/);
+  if (!urlMatch) return null;
+
+  const [, lang, encodedTitle] = urlMatch;
+  const title = decodeURIComponent(encodedTitle);
+
+  const wikitext = await fetchWikitext(lang, title, signal);
+  if (!wikitext) return null;
+
+  const ownBlock = extractTimelineBlock(wikitext);
+  const ownBlockResult = ownBlock ? parseEasyTimeline(ownBlock) : null;
+  if (ownBlockResult) return ownBlockResult;
+
+  // Bands with a large lineup history (e.g. The Smashing Pumpkins) split members out to a
+  // dedicated "List of X band members" article; it holds the full timeline, while the main
+  // article only links to it and lists a short (often incomplete) members summary. Prefer it.
+  const dedicatedTitle = findDedicatedMembersPage(wikitext);
+  if (dedicatedTitle) {
+    const dedicatedWikitext = await fetchWikitext(lang, dedicatedTitle, signal);
+    const dedicatedResult = dedicatedWikitext ? parseWikitextTimeline(dedicatedWikitext) : null;
+    if (dedicatedResult) return dedicatedResult;
+  }
+
+  return parseBandMembersSection(wikitext);
 }
 
 /**

@@ -49,7 +49,7 @@
 <script lang="ts" setup>
 import { useMediaQuery } from "@vueuse/core";
 import { BdEmptyState, BdLoader } from "bearded-ui";
-import { nextTick, onUnmounted, ref, watch } from "vue";
+import { onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import ArtistConcerts from "@/components/artist/ArtistConcerts.vue";
@@ -165,15 +165,6 @@ artistStore.clean().finally(async () => {
   artistStore.getRelatedArtists(props.id);
   artistStore.getFollowStatus(props.id);
 
-  if (artistStore.loadDiscographyCache(props.id)) {
-    // Lists ready immediately — fire getArtist in background for the info tab
-    // (wikidata, band members…) without blocking the discography display.
-    artistStore.getArtist(props.id);
-    await nextTick();
-    restoreScroll();
-    return;
-  }
-
   // getArtist fetches Spotify info then drives MB/Discogs classification (slow pagination).
   // Fire it in background so MB delays don't block the discography display.
   // reclassifyReleases is called internally each time a classification source resolves.
@@ -184,16 +175,7 @@ artistStore.clean().finally(async () => {
     artistStore.getSingles(currentId),
   ]);
 
-  // Save cache only after both MB classification AND album data are loaded.
-  // reclassifyReleases is called internally by getReleaseGroups and getDiscogsReleases,
-  // so no explicit call needed here.
-  void artistStore.getArtist(currentId).then(() => {
-    return albumsPromise;
-  }).then(() => {
-    if (artistStore.artist.id === currentId) {
-      artistStore.saveDiscographyCache(currentId);
-    }
-  });
+  void artistStore.getArtist(currentId);
 
   try {
     await albumsPromise;

@@ -2,6 +2,7 @@ import ky from "ky";
 
 import { DiscogsArtist, DiscogsArtistReleasesResponse, DiscogsRelease, MemberInfo } from "@/@types/Artist";
 import { normalizeString } from "@/helpers/helper";
+import { remember } from "@/helpers/requestCache";
 import { socialLinksFromDiscogs } from "@/helpers/socialLinks";
 
 const DISCOGS_API_URL = "https://api.discogs.com/";
@@ -301,11 +302,11 @@ async function fetchFromDiscogs<T>(
   }
 
   try {
-    const response = await discogsClient.get(path, {
-      searchParams: { ...searchParams, token: DISCOGS_TOKEN },
+    return await remember(
+      `discogs:${path}?${new URLSearchParams(searchParams).toString()}`,
+      () => discogsClient.get(path, { searchParams: { ...searchParams, token: DISCOGS_TOKEN }, signal }).json<T>(),
       signal,
-    });
-    return await response.json<T>();
+    );
   } catch {
     return null;
   }

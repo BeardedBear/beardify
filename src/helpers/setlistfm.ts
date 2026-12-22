@@ -2,6 +2,7 @@ import { HTTPError } from "ky";
 
 import { Coords, SetlistPage } from "@/@types/Setlistfm";
 import { http } from "@/helpers/http";
+import { remember } from "@/helpers/requestCache";
 
 // Relayed: setlist.fm has no CORS and the key stays server-side (netlify/functions/setlistfm.mts).
 // ponytail: no Tauri path — the desktop build has no function host, so the tab stays empty there.
@@ -46,11 +47,17 @@ export async function getSetlists(
   const searchParams: Record<string, number | string> = { artistMbid: musicbrainzId, p: page };
   if (countryCode) searchParams.countryCode = countryCode;
   try {
-    return await setlistfmClient.get("search/setlists", { searchParams, signal }).json<SetlistPage>();
-  } catch (error) {
-    if (error instanceof HTTPError && error.response.status === 404) {
-      return { itemsPerPage: 20, page, setlist: [], total: 0 };
-    }
+    return await remember(`setlistfm:${musicbrainzId}|${page}|${countryCode}`, async () => {
+      try {
+        return await setlistfmClient.get("search/setlists", { searchParams, signal }).json<SetlistPage>();
+      } catch (error) {
+        if (error instanceof HTTPError && error.response.status === 404) {
+          return { itemsPerPage: 20, page, setlist: [], total: 0 };
+        }
+        throw error;
+      }
+    }, signal);
+  } catch {
     return null;
   }
 }

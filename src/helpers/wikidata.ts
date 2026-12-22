@@ -3,6 +3,7 @@ import { HTTPError } from "ky";
 import type { BandMember } from "@/@types/Artist";
 
 import { BEARDIFY_USER_AGENT, http } from "@/helpers/http";
+import { remember } from "@/helpers/requestCache";
 
 const WIKIDATA_ENTITY_URL = "https://www.wikidata.org/wiki/Special:EntityData/";
 const WIKIDATA_API_URL = "https://www.wikidata.org/w/api.php";
@@ -348,14 +349,10 @@ export async function getWikidataArtist(
   signal?: AbortSignal,
 ): Promise<null | WikidataArtist> {
   try {
-    const entities = await fetchWikidataEntities(entityId, signal);
-
-    const entity = entities[entityId];
-    if (!entity) {
-      return null;
-    }
-
-    return parseWikidataEntity(entity);
+    return await remember(`wikidata-artist:${entityId}`, async () => {
+      const entity = (await fetchWikidataEntities(entityId, signal))[entityId];
+      return entity ? parseWikidataEntity(entity) : null;
+    }, signal);
   } catch {
     return null;
   }
@@ -375,65 +372,7 @@ export async function getWikidataBandMembers(
   signal?: AbortSignal,
 ): Promise<BandMember[]> {
   try {
-    const entities = await fetchWikidataEntities(entityId, signal);
-    const statements = entities[entityId]?.claims?.[MEMBER_PROPERTIES.HAS_PART];
-    if (!statements?.length) return [];
-
-    // Extract member Q-ids and their start/end periods from the statements
-    const partials = statements
-      .map((statement) => {
-        const id = getSnakEntityId(statement.mainsnak);
-        if (!id) return null;
-        return {
-          begin: normalizeWikidataTime(getQualifierTime(statement, MEMBER_PROPERTIES.START_TIME)),
-          end: normalizeWikidataTime(getQualifierTime(statement, MEMBER_PROPERTIES.END_TIME)),
-          id,
-        };
-      })
-      .filter((part): part is { begin: null | string; end: null | string; id: string } => part !== null);
-
-    if (partials.length === 0) return [];
-
-    // Resolve member labels + instruments, dropping non-person parts (albums, logos…)
-    const memberEntities = await getWikidataEntities(
-      partials.map((part) => part.id),
-      "labels|claims",
-      signal,
-    );
-
-    const instrumentIds = new Set<string>();
-    const enriched = partials
-      .map((part) => {
-        const entity = memberEntities[part.id];
-        if (!entity || !isHumanOrUnknown(entity)) return null;
-        const instruments = getClaimEntityIds(entity, MEMBER_PROPERTIES.INSTRUMENT);
-        instruments.forEach((instrument) => instrumentIds.add(instrument));
-        return {
-          begin: part.begin,
-          end: part.end,
-          ended: part.end !== null,
-          id: part.id,
-          instrumentIds: instruments,
-          name: entity.labels?.en?.value || entity.labels?.fr?.value || part.id,
-        };
-      })
-      .filter((member) => member !== null);
-
-    if (enriched.length === 0) return [];
-
-    // Resolve instrument labels in a second batch
-    const instrumentLabels = await getWikidataEntities([...instrumentIds], "labels", signal);
-
-    return enriched.map((member) => ({
-      begin: member.begin,
-      end: member.end,
-      ended: member.ended,
-      id: member.id,
-      instruments: member.instrumentIds
-        .map((instrument) => instrumentLabels[instrument]?.labels?.en?.value)
-        .filter((label): label is string => Boolean(label)),
-      name: member.name,
-    }));
+    return await remember(`wikidata-members:${entityId}`, () => loadBandMembers(entityId, signal), signal);
   } catch {
     return [];
   }
@@ -454,58 +393,24 @@ export async function getWikipediaExtract(
   wikipediaUrl: string,
   signal?: AbortSignal,
 ): Promise<null | string> {
+  // Extract language and title from URL
+  // e.g., "https://en.wikipedia.org/wiki/Radiohead" -> lang: "en", title: "Radiohead"
+  const urlMatch = wikipediaUrl.match(/https?:\/\/(\w+)\.wikipedia\.org\/wiki\/(.+)/);
+  if (!urlMatch) return null;
+
+  const [, lang, encodedTitle] = urlMatch;
+  const article = await remember(
+    `wikipedia:${wikipediaUrl}`,
+    () => loadWikipediaArticle(lang, decodeURIComponent(encodedTitle), signal),
+    signal,
+  );
+  if (!article) return null;
+
   try {
-    // Extract language and title from URL
-    // e.g., "https://en.wikipedia.org/wiki/Radiohead" -> lang: "en", title: "Radiohead"
-    const urlMatch = wikipediaUrl.match(/https?:\/\/(\w+)\.wikipedia\.org\/wiki\/(.+)/);
-    if (!urlMatch) {
-      return null;
-    }
-
-    const [, lang, encodedTitle] = urlMatch;
-    const title = decodeURIComponent(encodedTitle);
-
-    /*
-     * `action=parse` rather than `prop=extracts`: the TextExtracts extension
-     * strips every anchor server-side, and a music biography is mostly the
-     * names of bands, producers and labels — exactly what this app has pages
-     * for. `parse` returns the rendered article with its links intact, and
-     * `cleanWikipediaHtml` below is what makes it readable.
-     */
-    const params = new URLSearchParams({
-      action: "parse",
-      disableeditsection: "1",
-      disabletoc: "1",
-      format: "json",
-      formatversion: "2",
-      origin: "*",
-      page: title,
-      prop: "text",
-      redirects: "1",
-    });
-
-    const response = await http.get(`https://${lang}.wikipedia.org/w/api.php?${params.toString()}`, { signal });
-    const data = (await response.json()) as {
-      parse?: { text?: string };
-    };
-
-    if (!data.parse?.text) {
-      return null;
-    }
-
-    const cleaned = cleanWikipediaHtml(data.parse.text, lang);
-
-    try {
-      return await markMusicLinks(cleaned, lang, signal);
-    } catch {
-      // Wikidata being unavailable costs the in-app search shortcut, not the article
-      return cleaned;
-    }
-  } catch (error) {
-    // MediaWiki answers an unknown page with 404 — that is an absent article,
-    // not a broken request, and the reader should not be offered a retry for it
-    if (error instanceof HTTPError && error.response.status === 404) return null;
-    throw error;
+    return await markMusicLinks(article, lang, wikipediaUrl, signal);
+  } catch {
+    // Wikidata being unavailable costs the in-app search shortcut, not the article
+    return article;
   }
 }
 
@@ -802,6 +707,106 @@ function isHumanOrUnknown(entity: WikidataEntity): boolean {
   return types.length === 0 || types.includes(MEMBER_PROPERTIES.HUMAN);
 }
 
+/** The uncached work behind {@link getWikidataBandMembers}; throws when a request fails. */
+async function loadBandMembers(entityId: string, signal?: AbortSignal): Promise<BandMember[]> {
+  const entities = await fetchWikidataEntities(entityId, signal);
+  const statements = entities[entityId]?.claims?.[MEMBER_PROPERTIES.HAS_PART];
+  if (!statements?.length) return [];
+
+  // Extract member Q-ids and their start/end periods from the statements
+  const partials = statements
+    .map((statement) => {
+      const id = getSnakEntityId(statement.mainsnak);
+      if (!id) return null;
+      return {
+        begin: normalizeWikidataTime(getQualifierTime(statement, MEMBER_PROPERTIES.START_TIME)),
+        end: normalizeWikidataTime(getQualifierTime(statement, MEMBER_PROPERTIES.END_TIME)),
+        id,
+      };
+    })
+    .filter((part): part is { begin: null | string; end: null | string; id: string } => part !== null);
+
+  if (partials.length === 0) return [];
+
+  // Resolve member labels + instruments, dropping non-person parts (albums, logos…)
+  const memberEntities = await getWikidataEntities(
+    partials.map((part) => part.id),
+    "labels|claims",
+    signal,
+  );
+
+  const instrumentIds = new Set<string>();
+  const enriched = partials
+    .map((part) => {
+      const entity = memberEntities[part.id];
+      if (!entity || !isHumanOrUnknown(entity)) return null;
+      const instruments = getClaimEntityIds(entity, MEMBER_PROPERTIES.INSTRUMENT);
+      instruments.forEach((instrument) => instrumentIds.add(instrument));
+      return {
+        begin: part.begin,
+        end: part.end,
+        ended: part.end !== null,
+        id: part.id,
+        instrumentIds: instruments,
+        name: entity.labels?.en?.value || entity.labels?.fr?.value || part.id,
+      };
+    })
+    .filter((member) => member !== null);
+
+  if (enriched.length === 0) return [];
+
+  // Resolve instrument labels in a second batch
+  const instrumentLabels = await getWikidataEntities([...instrumentIds], "labels", signal);
+
+  return enriched.map((member) => ({
+    begin: member.begin,
+    end: member.end,
+    ended: member.ended,
+    id: member.id,
+    instruments: member.instrumentIds
+      .map((instrument) => instrumentLabels[instrument]?.labels?.en?.value)
+      .filter((label): label is string => Boolean(label)),
+    name: member.name,
+  }));
+}
+
+/**
+ * Fetch one article and reduce it to its biography.
+ * @returns The cleaned HTML, or null when there is no article
+ * @throws When the request fails for any reason other than a missing article
+ */
+async function loadWikipediaArticle(lang: string, title: string, signal?: AbortSignal): Promise<null | string> {
+  /*
+   * `action=parse` rather than `prop=extracts`: the TextExtracts extension
+   * strips every anchor server-side, and a music biography is mostly the
+   * names of bands, producers and labels — exactly what this app has pages
+   * for. `parse` returns the rendered article with its links intact, and
+   * `cleanWikipediaHtml` is what makes it readable.
+   */
+  const params = new URLSearchParams({
+    action: "parse",
+    disableeditsection: "1",
+    disabletoc: "1",
+    format: "json",
+    formatversion: "2",
+    origin: "*",
+    page: title,
+    prop: "text",
+    redirects: "1",
+  });
+
+  try {
+    const response = await http.get(`https://${lang}.wikipedia.org/w/api.php?${params.toString()}`, { signal });
+    const data = await response.json<{ parse?: { text?: string } }>();
+    return data.parse?.text ? cleanWikipediaHtml(data.parse.text, lang) : null;
+  } catch (error) {
+    // MediaWiki answers an unknown page with 404 — that is an absent article,
+    // not a broken request, and the reader should not be offered a retry for it
+    if (error instanceof HTTPError && error.response.status === 404) return null;
+    throw error;
+  }
+}
+
 /**
  * Mark the links a music app can do something with. A biography links mostly to
  * places, genres and events; searching Spotify for "Abingdon, Oxfordshire" is
@@ -812,15 +817,25 @@ function isHumanOrUnknown(entity: WikidataEntity): boolean {
  * opens Wikipedia" rather than losing the biography.
  * @param html - Cleaned article HTML
  * @param lang - Wikipedia edition the article came from
+ * @param wikipediaUrl - The article's URL, which its set of music links is cached under
  * @param signal - Aborts when the reader navigates away
  * @returns The HTML with `data-music` set on links to artists and albums
  */
-async function markMusicLinks(html: string, lang: string, signal?: AbortSignal): Promise<string> {
+async function markMusicLinks(
+  html: string,
+  lang: string,
+  wikipediaUrl: string,
+  signal?: AbortSignal,
+): Promise<string> {
   const body = new DOMParser().parseFromString(html, "text/html").body;
   const links = Array.from(body.querySelectorAll<HTMLElement>("[data-wiki-title]"));
   const titles = [...new Set(links.map((link) => link.dataset.wikiTitle ?? ""))].filter(Boolean);
 
-  const musicTitles = await getMusicLinkTitles(titles, lang, signal);
+  const musicTitles = await remember(
+    `wikidata-music-links:${wikipediaUrl}`,
+    () => getMusicLinkTitles(titles, lang, signal),
+    signal,
+  );
   for (const link of links) {
     if (musicTitles.has(link.dataset.wikiTitle ?? "")) link.setAttribute("data-music", "");
   }

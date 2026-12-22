@@ -2,6 +2,7 @@ import { LastfmArtistTopAlbums, LastfmTagTopArtists } from "@/@types/Lastfm";
 import { getDisplayName } from "@/helpers/groupAlbumVariants";
 import { normalizeString } from "@/helpers/helper";
 import { http } from "@/helpers/http";
+import { remember } from "@/helpers/requestCache";
 
 const LASTFM_API_URL = "https://ws.audioscrobbler.com/2.0/";
 const LASTFM_API_KEY = import.meta.env.VITE_LASTFM_API_KEY || "";
@@ -28,19 +29,23 @@ export async function getTopAlbumRanks(
   if (!LASTFM_API_KEY || !artistName) return new Map();
 
   try {
-    const data = await http
-      .get(LASTFM_API_URL, {
-        searchParams: {
-          api_key: LASTFM_API_KEY,
-          artist: artistName,
-          autocorrect: 1,
-          format: "json",
-          limit,
-          method: "artist.gettopalbums",
-        },
-        signal,
-      })
-      .json<LastfmArtistTopAlbums>();
+    const data = await remember(
+      `lastfm:topalbums:${artistName}|${limit}`,
+      () => http
+        .get(LASTFM_API_URL, {
+          searchParams: {
+            api_key: LASTFM_API_KEY,
+            artist: artistName,
+            autocorrect: 1,
+            format: "json",
+            limit,
+            method: "artist.gettopalbums",
+          },
+          signal,
+        })
+        .json<LastfmArtistTopAlbums>(),
+      signal,
+    );
 
     // Last.fm files unmatched scrobbles under a literal "(null)" album.
     const names = (data.topalbums?.album ?? [])
