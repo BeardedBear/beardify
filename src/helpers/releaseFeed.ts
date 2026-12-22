@@ -50,10 +50,12 @@ const REST_URL = restUrl("releases");
  * flattening them left the caller reading "no releases" off a broken request and
  * offering a Try again button for a feed that was never going to fill.
  * @param since - Oldest month to include, "YYYY-MM-DD"
+ * @param until - Newest month to include, "YYYY-MM-DD". Some sources list records
+ * months ahead of release; those wait until their month comes round.
  * @returns The matching rows, possibly none
  * @throws When the feed is not configured, or the request fails
  */
-export async function getFeedReleases(since: string): Promise<FeedRelease[]> {
+export async function getFeedReleases(since: string, until: string): Promise<FeedRelease[]> {
   if (!hasSupabase()) throw new Error("The release feed is not configured");
 
   const rows: FeedRelease[] = [];
@@ -67,6 +69,8 @@ export async function getFeedReleases(since: string): Promise<FeedRelease[]> {
       order: "month.desc,rating.desc.nullslast,release_key",
       select: "release_key,artist,album,month,genres,rating,cover_url",
     });
+    // PostgREST ANDs a column's repeated filters.
+    params.append("month", `lte.${until}`);
 
     const page = await http.get(`${REST_URL}?${params}`, { headers: SUPABASE_HEADERS }).json<FeedRelease[]>();
     rows.push(...page);

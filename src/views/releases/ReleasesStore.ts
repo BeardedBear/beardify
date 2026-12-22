@@ -479,7 +479,8 @@ export const useReleases = defineStore("releases", {
  * sidebar filters what came back instead, on honest counts.
  */
 async function fetchFeed(): Promise<Release[]> {
-  const rows = await getFeedReleases(windowStart());
+  // Up to this month: a record announced for later is not out to listen to yet.
+  const rows = await getFeedReleases(windowStart(), `${new Date().toISOString().slice(0, 7)}-01`);
 
   return rows
     .map(toReleaseFromFeed)
