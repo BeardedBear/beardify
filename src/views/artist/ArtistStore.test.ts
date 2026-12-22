@@ -4,6 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearRequestCache } from "@/helpers/requestCache";
 import { useArtist } from "@/views/artist/ArtistStore";
 
+// Read when the helpers are imported. Set here so the test covers the same sources
+// on a machine with no keys as on Netlify, which has them and runs the suite.
+vi.hoisted(() => {
+  vi.stubEnv("VITE_DISCOGS_TOKEN", "test");
+  vi.stubEnv("VITE_LASTFM_API_KEY", "test");
+});
+
 const requests: string[] = [];
 let failing = "";
 
@@ -19,7 +26,10 @@ const ANSWERS: [string, unknown][] = [
   ["/musicbrainz/artist/mb1", {
     id: "mb1",
     name: "Gojira",
-    relations: [{ "target-type": "url", type: "wikidata", url: { resource: "https://www.wikidata.org/wiki/Q1" } }],
+    relations: [
+      { "target-type": "url", type: "wikidata", url: { resource: "https://www.wikidata.org/wiki/Q1" } },
+      { "target-type": "url", type: "discogs", url: { resource: "https://www.discogs.com/artist/7" } },
+    ],
   }],
   ["/musicbrainz/release-group", {
     "release-group-count": 1,
@@ -29,6 +39,9 @@ const ANSWERS: [string, unknown][] = [
   ["prop=text", { parse: { text: "<p>French metal band with <a href='/wiki/Joe_Duplantier'>Joe Duplantier</a></p>" } }],
   ["prop=wikitext", { parse: { wikitext: "No timeline here" } }],
   ["query.wikidata.org", { results: { bindings: [] } }],
+  ["ws.audioscrobbler.com", { topalbums: { album: [{ name: "Fortitude" }] } }],
+  ["api.discogs.com/artists/7/releases", { pagination: { pages: 1 }, releases: [] }],
+  ["api.discogs.com/artists/7", { id: 7, members: [], name: "Gojira", profile: "" }],
 ];
 
 function album(name: string): Record<string, unknown> {
