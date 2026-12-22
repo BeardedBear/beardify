@@ -54,7 +54,7 @@
           type="button"
           @click="scrollToMonth(month.label, 'end')"
         >
-          <ArrowDownToLine :size="12" />
+          <ArrowDownToLine :size="14" />
         </button>
       </BdTooltip>
     </div>
@@ -602,9 +602,11 @@ watch(query, () => {
   gap: var(--bd-space-1);
 }
 
+/* Same gap and same trailing button size as .genre-row, so both lists share one rhythm and one right edge. */
 .jump-row {
   align-items: center;
   display: flex;
+  gap: var(--bd-space-1);
   margin: 0 var(--bd-space-2);
 }
 
@@ -616,7 +618,7 @@ watch(query, () => {
  * dimmed foreground well under any usable contrast.
  */
 .jump-end {
-  --jump-end-size: 1.9rem;
+  --jump-end-size: 1.6rem;
 
   align-items: center;
   background-color: transparent;
