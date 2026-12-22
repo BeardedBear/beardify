@@ -60,9 +60,21 @@ These guidelines apply to all AI agents working on this repository:
 - Use `BEARDIFY_USER_AGENT` from `src/helpers/http.ts` as the User-Agent header for external API calls.
 - The `#Collection` naming convention is core business logic. Do not change Collection-related behavior without explicit approval from the maintainers.
 - Do not commit secrets, credentials, or environment variables into the repository.
+- Write everything that goes to Git and GitHub in English (see "Language for Git and GitHub" below).
 - Follow the commit message format in "Commit message formatting (Conventional Commits)" below.
 - Keep changes small and focused; prefer creating a pull request rather than pushing large, sweeping changes directly.
 - When unsure, open an issue or ask a maintainer for clarification.
+
+## Language for Git and GitHub
+
+Everything written to Git and GitHub must be in English, always, even when the
+conversation or request that led to it is in another language. This covers:
+
+- Commit messages (header, body, footer)
+- Branch and tag names
+- Pull request titles, descriptions, reviews and comments
+- Issue titles, descriptions and comments
+- Release titles and notes
 
 ## Commit message formatting (Conventional Commits)
 
