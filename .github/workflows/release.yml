@@ -28,6 +28,14 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # The Build step overrides beforeBuildCommand with build:ci (vite build only),
+      # so tests and lint have to run here to block a broken release.
+      - name: Test
+        run: bun run test
+
+      - name: Lint
+        run: bun run lint
+
       - name: Build
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
