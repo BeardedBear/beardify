@@ -62,8 +62,8 @@ surface d'écran égale.
 - **Pas de dossiers** : l'API Spotify n'expose pas la gestion des dossiers ; la liste
   de playlists est donc plate.
 - Navigateurs modernes requis : modules ES, custom properties CSS, DRM Widevine.
-- Pas de framework de test — le lint (`vue-tsc` + ESLint + Stylelint) est la seule
-  barrière qualité.
+- Tests automatisés avec Vitest (`bun run test`) ; pas de tests de composants. Avec le
+  lint (`vue-tsc` + ESLint + Stylelint), ils bloquent `bun run build` en cas d'échec.
 - 13 routes : Home, Artist, Album, Playlist, Collection, Share, Genre, Podcasts,
   Podcast, Releases, User, Auth, Login.
 - Vocabulaire produit : « Collection » = playlist d'albums ; « Playlist » = playlist
