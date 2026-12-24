@@ -62,15 +62,26 @@ const matches = computed(() => {
 .collection-strip {
   border-bottom: 1px solid var(--bd-bg-light);
   flex-shrink: 0;
-  padding: 0 var(--bd-space-4) var(--bd-space-4);
+  padding: 0 var(--search-gutter) var(--bd-space-4);
+
+  @media (--mobile) {
+    padding-bottom: var(--bd-space-2);
+  }
 }
 
-/* Wraps rather than scrolls: this strip must never compete for vertical space
-   with the result columns it sits above. */
+/* Wraps on desktop, where there is width to spare. On a phone, eight hits wrap
+   into several rows and push the results down, so they swipe on one line. */
 .row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--bd-space-2);
+
+  @media (--mobile) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
 }
 
 .hit {
@@ -88,6 +99,11 @@ const matches = computed(() => {
 
   &:hover {
     background-color: var(--bd-bg-lighter);
+  }
+
+  @media (--mobile) {
+    flex-shrink: 0;
+    min-height: 44px;
   }
 }
 

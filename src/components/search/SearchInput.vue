@@ -100,6 +100,14 @@ onMounted(adoptStoreQuery);
   display: flex;
   gap: var(--bd-space-2);
   padding: var(--bd-space-4);
+
+  /* Field, clear and settings buttons all sized as 44px touch targets. */
+  @media (--mobile) {
+    --bd-control-height-big: 44px;
+    --bd-control-height-small: 44px;
+
+    padding: var(--bd-space-2) var(--search-gutter) 0;
+  }
 }
 
 /*
@@ -118,5 +126,9 @@ onMounted(adoptStoreQuery);
   right: 0.8rem;
   top: 50%;
   transform: translateY(-50%);
+
+  @media (--mobile) {
+    right: 0;
+  }
 }
 </style>

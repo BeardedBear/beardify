@@ -41,7 +41,7 @@ const searchStore = useSearch();
 <style scoped>
 
 .artist-list {
-  padding: 0 var(--bd-space-4);
+  padding: 0 var(--search-gutter);
 
   .avatar {
     --avatar-size: 2.5rem;

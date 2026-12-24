@@ -73,6 +73,6 @@ const searchStore = useSearch();
 }
 
 .album-wrap {
-  padding: 0 var(--bd-space-4);
+  padding: 0 var(--search-gutter);
 }
 </style>

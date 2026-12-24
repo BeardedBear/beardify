@@ -50,7 +50,7 @@ const searchStore = useSearch();
 <style scoped>
 
 .song-list {
-  padding: 0 var(--bd-space-4);
+  padding: 0 var(--search-gutter);
 }
 
 .track {

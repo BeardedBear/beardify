@@ -35,7 +35,8 @@ defineProps<{
   z-index: 1;
 
   @media (--mobile) {
-    padding: 0 0 var(--bd-space-2);
+    margin-bottom: 0;
+    padding: var(--bd-space-1) var(--bd-space-2);
   }
 }
 
