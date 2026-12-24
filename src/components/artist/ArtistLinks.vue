@@ -45,6 +45,18 @@
         <span class="link-name bd-font-bold">Album of the Year</span>
       </BdButton>
     </BdTooltip>
+    <BdTooltip content="Sputnikmusic" side="bottom">
+      <BdButton
+        aria-label="Sputnikmusic"
+        icon-only
+        :size="buttonSize"
+        variant="nude"
+        @click.stop.prevent="openLink(link.sputnik)"
+      >
+        <i aria-hidden="true" class="icon-sputnik" />
+        <span class="link-name bd-font-bold">Sputnikmusic</span>
+      </BdButton>
+    </BdTooltip>
 </div>
 </template>
 
@@ -118,10 +130,17 @@ const aotyUrl = computed(
   () => `https://www.albumoftheyear.org/search/artists/?q=${encodeURIComponent(props.artistName)}`,
 );
 
+// Search only, same as AOTY
+const sputnikUrl = computed(
+  () =>
+    `https://www.sputnikmusic.com/search_results.php?genreid=0&search_in=Bands&search_text=${encodeURIComponent(props.artistName)}`,
+);
+
 const link = computed(() => ({
   aoty: aotyUrl.value,
   discogs: discogsUrl.value,
   rym: rymUrl.value,
+  sputnik: sputnikUrl.value,
 }));
 </script>
 
