@@ -10,8 +10,19 @@
     opened it to compare against. But `big` alone (56rem) is too narrow for
     three columns carrying album art, so the width is set explicitly rather than
     left to the preset.
+
+    The lengths go through custom properties because BdDialog writes these props
+    as inline styles, which a media query could not override otherwise.
   -->
-  <Dialog height="min(60rem, 82dvh)" title="Search" width="min(94vw, 80rem)" with-title>
+  <Dialog
+    class="search-dialog"
+    height="var(--search-dialog-height)"
+    max-height="var(--search-dialog-max-height)"
+    max-width="var(--search-dialog-max-width)"
+    title="Search"
+    width="var(--search-dialog-width)"
+    with-title
+  >
     <Search />
   </Dialog>
 </template>
@@ -20,3 +31,26 @@
 import Dialog from "@/components/dialog/DialogWrap.vue";
 import Search from "@/components/search/SearchIndex.vue";
 </script>
+
+<style scoped>
+/* `dialog` in the selector outranks the library's own `.bd-dialog` rules. */
+dialog.search-dialog {
+  --search-dialog-height: min(60rem, 82dvh);
+  --search-dialog-max-height: 90vh;
+  --search-dialog-max-width: 90vw;
+  --search-dialog-width: min(94vw, 80rem);
+
+  /* On a phone the outer margins only take room from the results: fill the screen. */
+  @media (--mobile) {
+    --search-dialog-height: 100dvh;
+    --search-dialog-max-height: 100dvh;
+    --search-dialog-max-width: 100vw;
+    --search-dialog-width: 100vw;
+
+    border: 0;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+}
+</style>

@@ -153,6 +153,9 @@ const resultSummary = computed(() => {
  * clear button at `top: 50%` in the middle of it.
  */
 .search-panel {
+  /* Side padding shared by the field, the strip and every result column. */
+  --search-gutter: var(--bd-space-4);
+
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -167,6 +170,9 @@ const resultSummary = computed(() => {
   padding: var(--bd-space-4);
 
   @media (--mobile) {
+    --search-gutter: var(--bd-space-2);
+
+    gap: var(--bd-space-2);
     padding: 0;
   }
 }
@@ -251,13 +257,16 @@ const resultSummary = computed(() => {
    */
   @media (--mobile) {
     flex-flow: column nowrap;
+    gap: var(--bd-space-3);
     overflow-y: auto;
+    overscroll-behavior: contain;
 
     .col-artists,
     .col-albums,
     .col-tail {
       flex: 0 0 auto;
       flex-direction: column;
+      gap: var(--bd-space-3);
       min-height: auto;
       overflow-y: visible;
     }

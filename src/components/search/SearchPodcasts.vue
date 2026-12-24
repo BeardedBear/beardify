@@ -40,7 +40,7 @@ const searchStore = useSearch();
 <style scoped>
 
 .podcast-list {
-  padding: 0 var(--bd-space-4);
+  padding: 0 var(--search-gutter);
 
   .podcast {
     align-items: center;
