@@ -116,6 +116,17 @@ const duration = computed(() => playerStore.playerState?.duration);
   align-items: center;
   display: flex;
   gap: var(--bd-space-3);
+
+  /*
+   * In the slide-up the row spans the sheet's content width: fixed gaps plus the
+   * buttons' own padding came to more than a phone has, and it spilled out on
+   * both sides.
+   */
+  .force-mobile & {
+    gap: 0;
+    justify-content: space-between;
+    width: 100%;
+  }
 }
 
 .time {
@@ -222,9 +233,17 @@ const duration = computed(() => playerStore.playerState?.duration);
     }
   }
 
+  /* The 44px touch target is the button itself; padding would only widen the row. */
+  .force-mobile &:not(.play) {
+    padding: 0;
+  }
+
   /* Force show on mobile when parent adds .force-mobile */
   .force-mobile &.repeat {
     display: inline-flex;
+
+    /* Repeat closes the row, so play sits dead centre between two pairs. */
+    order: 1;
   }
 
   .force-mobile &.shuffle {

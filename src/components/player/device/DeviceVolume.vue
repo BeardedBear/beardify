@@ -194,8 +194,11 @@ async function toggleMute(): Promise<void> {
   @media (--mobile) {
     display: none;
 
+    /* In the slide-up the volume takes its own full-width line. */
     &.force-visible {
       display: flex;
+      flex: 1 0 100%;
+      gap: var(--bd-space-3);
     }
   }
 }
@@ -204,6 +207,7 @@ async function toggleMute(): Promise<void> {
   font-size: var(--bd-font-size-sm);
   font-variant-numeric: tabular-nums;
   min-width: 4ch;
+  text-align: right;
 }
 
 .volume {
@@ -215,8 +219,9 @@ async function toggleMute(): Promise<void> {
   position: relative;
   width: 6rem;
 
+  /* Only the slide-up shows it at this size, and there it fills its line. */
   @media (--mobile) {
-    width: 10rem;
+    flex: 1;
   }
 
   &::before {
