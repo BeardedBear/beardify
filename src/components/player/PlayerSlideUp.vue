@@ -179,6 +179,13 @@ function onBackdropClick(event: MouseEvent): void {
   inset: 0;
   max-height: 100dvh;
   max-width: 100vw;
+
+  /*
+   * `clip`, not `hidden`: opening focuses the title while the sheet is still
+   * below the screen, and the browser scrolled the dialog to reveal it, which
+   * cancelled the slide-in. `hidden` can still be scrolled that way.
+   */
+  overflow: clip;
   padding: 0;
   width: 100%;
 
@@ -208,6 +215,13 @@ function onBackdropClick(event: MouseEvent): void {
     padding: 0 var(--bd-space-5) calc(var(--bd-space-5) + env(safe-area-inset-bottom));
     position: absolute;
     right: 0;
+
+    @media (--mobile) {
+      display: flex;
+      flex-direction: column;
+      max-height: 85dvh;
+      padding-bottom: calc(var(--bd-space-4) + env(safe-area-inset-bottom));
+    }
 
     @media (--tablet-up) {
       border-radius: var(--bd-radius-md);
@@ -244,6 +258,7 @@ function onBackdropClick(event: MouseEvent): void {
   border: 0;
   cursor: pointer;
   display: grid;
+  flex-shrink: 0;
   height: 44px;
   margin: 0 auto;
   place-items: center;
@@ -271,6 +286,13 @@ function onBackdropClick(event: MouseEvent): void {
   display: grid;
   gap: var(--bd-space-5);
 
+  @media (--mobile) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bd-space-4);
+    min-height: 0;
+  }
+
   @media (--tablet-up) {
     align-items: start;
     grid-template-columns: 250px 1fr;
@@ -278,13 +300,20 @@ function onBackdropClick(event: MouseEvent): void {
 }
 
 /*
- * The album is the mental unit, so on a phone the cover takes the width — capped
- * by height so the transport still lands without scrolling on a short screen.
+ * The album is the mental unit, so on a phone the cover takes the width — but it
+ * is also the only thing here that can shrink: it gives up whatever height the
+ * rest needs, so the sheet fits without scrolling. The floor keeps it readable;
+ * below that, on a very short screen, the sheet scrolls after all.
  */
 .cover {
   display: block;
-  justify-self: center;
-  width: min(100%, 42dvh);
+
+  @media (--mobile) {
+    align-self: center;
+    aspect-ratio: 1;
+    flex: 0 1 calc(100vw - 2 * var(--bd-space-5));
+    min-height: 6rem;
+  }
 
   @media (--tablet-up) {
     width: 100%;
@@ -302,6 +331,7 @@ function onBackdropClick(event: MouseEvent): void {
 .info {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   gap: var(--bd-space-1);
   min-width: 0;
 }
@@ -336,9 +366,15 @@ function onBackdropClick(event: MouseEvent): void {
   }
 }
 
-/* Bleeds to the sheet's edges: the seek bar carries its own inset. */
+/* Cancels the seek bar's own inset, so its ends line up with the cover. */
 .seek {
-  margin: var(--bd-space-3) calc(-1 * var(--bd-space-5)) 0;
+  --seek-inset: var(--bd-space-4);
+
+  margin: var(--bd-space-3) calc(-1 * var(--seek-inset)) 0;
+
+  @media (--mobile) {
+    --seek-inset: var(--bd-space-3);
+  }
 }
 
 /*
@@ -352,12 +388,9 @@ function onBackdropClick(event: MouseEvent): void {
   font-variant-numeric: tabular-nums;
   justify-content: space-between;
   margin-top: calc(-1 * var(--bd-space-3));
-  padding: 0 var(--bd-space-4);
 
   /* Same inset as the seek bar, so the numbers line up with its ends. */
-  @media (--mobile) {
-    padding: 0 var(--bd-space-3);
-  }
+  padding: 0 var(--seek-inset);
 }
 
 .transport {
