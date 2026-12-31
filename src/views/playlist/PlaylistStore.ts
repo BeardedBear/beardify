@@ -8,7 +8,12 @@ import { TrackToRemove } from "@/@types/Track";
 import { instance } from "@/api";
 import { useSidebar } from "@/components/sidebar/SidebarStore";
 import { planDuplicateCleanup, planRangeMove } from "@/helpers/arrayDiff";
-import { buildCollectionDescription, parseCollectionRankingMode, stripCollectionTags } from "@/helpers/collectionOptions";
+import {
+  buildCollectionDescription,
+  parseCollectionRankingMode,
+  stripCollectionTags,
+  TierList,
+} from "@/helpers/collectionOptions";
 import { isInLibrary, saveToLibrary } from "@/helpers/library";
 import { notification } from "@/helpers/notifications";
 import { addPlaylistItems, removePlaylistItems } from "@/helpers/playlist";
@@ -196,6 +201,26 @@ export const usePlaylist = defineStore("playlist", {
         });
         this.setSnapshot(playlistId, data.snapshot_id);
       });
+    },
+
+    /** Writes an updated tier list to the description (optimistic, background PUT, rolls back on failure). */
+    updateTierList(tiers: TierList): void {
+      const playlist = this.playlist;
+      const previousDescription = playlist.description;
+      const freeText = stripCollectionTags(previousDescription);
+      const newDescription = buildCollectionDescription(freeText, true, { tiers, type: "tierlist" });
+      if (newDescription === previousDescription) return;
+
+      const sidebarCollection = useSidebar().collections.find((collection) => collection.id === playlist.id);
+      playlist.description = newDescription;
+      if (sidebarCollection) sidebarCollection.description = newDescription;
+      instance()
+        .put(`playlists/${playlist.id}`, { description: newDescription })
+        .catch(() => {
+          playlist.description = previousDescription;
+          if (sidebarCollection) sidebarCollection.description = previousDescription;
+          notification({ msg: "Unable to update the tier list. Please try again.", type: NotificationType.Error });
+        });
     },
   },
 

@@ -37,6 +37,13 @@
           icon="trash-2"
           @click.stop="deleteAlbum(album.id)"
         />
+        <IconButton
+          v-if="canMove"
+          class="button-action move bd-squircle"
+          icon="menu"
+          label="Move to another position"
+          @click.stop="dialogStore.open({ type: 'moveAlbum', albumId: album.id })"
+        />
         <div
           v-if="variantCount && variantCount > 0"
           class="album-group-stack-indicator"
@@ -89,6 +96,7 @@ import { usePlaylist } from "@/views/playlist/PlaylistStore";
 const props = defineProps<{
   album: Album | AlbumSimplified;
   canDelete?: boolean;
+  canMove?: boolean;
   canSave?: boolean;
   coverSize?: ImageSize | undefined;
   dragging?: boolean;
@@ -264,7 +272,8 @@ function handleAlbumClick(): void {
 .album.actions-open {
   .play,
   .add,
-  .delete {
+  .delete,
+  .move {
     display: block;
   }
 
@@ -282,7 +291,8 @@ function handleAlbumClick(): void {
   .album:hover {
     .play,
     .add,
-    .delete {
+    .delete,
+    .move {
       display: block;
     }
 
@@ -365,6 +375,13 @@ function handleAlbumClick(): void {
     bottom: 1rem;
     right: 1rem;
   }
+
+  /* Above the "now playing" corner and the `metas-above` overlay, which sit in the same place */
+  &.move {
+    right: 1rem;
+    top: 1rem;
+    z-index: 4;
+  }
 }
 
 .metas {
@@ -423,6 +440,46 @@ function handleAlbumClick(): void {
       opacity var(--bd-transition-fast);
   }
 
+}
+
+/*
+ * Tier list covers get as narrow as 5rem on a phone, where four 44px controls
+ * inset by 1rem pile up and the topmost one takes the taps meant for the
+ * others. One per corner, never wider than half the cover, keeps them apart.
+ */
+@media (pointer: coarse) {
+  .album.hover-metas {
+    .play,
+    .button-action {
+      height: min(50%, var(--action-size));
+      width: min(50%, var(--action-size));
+
+      /* stylelint-disable-next-line selector-pseudo-class-no-unknown */
+      :deep(button) {
+        min-height: 0;
+        min-width: 0;
+      }
+    }
+
+    .play {
+      --play-offset: 0;
+    }
+
+    .add {
+      bottom: 0;
+      right: 0;
+    }
+
+    .delete {
+      left: 0;
+      top: 0;
+    }
+
+    .move {
+      right: 0;
+      top: 0;
+    }
+  }
 }
 
 /*

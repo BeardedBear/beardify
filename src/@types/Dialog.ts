@@ -21,6 +21,7 @@ export type DialogType
     | "createCollection"
     | "createPlaylist"
     | "editPlaylist"
+    | "moveAlbum"
     | "playlistOptions"
     | "releaseFilters"
     | "search"
