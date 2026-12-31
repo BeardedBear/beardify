@@ -74,7 +74,7 @@ const entryGroups = computed(() => {
 const listRef = ref<HTMLElement | null>(null);
 const query = ref("");
 /* On a tier boundary two slots share a position: the first one wins, the other sits right below it. */
-const target = computed<null | { groupIndex: number; slot: MoveSlotEntry }>(() => {
+const target = computed<{ groupIndex: number; slot: MoveSlotEntry } | null>(() => {
   const position = Number(query.value);
   for (const [groupIndex, entries] of entryGroups.value.entries()) {
     const slot = entries.find((entry): entry is MoveSlotEntry => entry.type === "slot" && entry.position === position);
