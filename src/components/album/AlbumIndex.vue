@@ -37,6 +37,13 @@
           icon="trash-2"
           @click.stop="deleteAlbum(album.id)"
         />
+        <IconButton
+          v-if="canMove"
+          class="button-action move bd-squircle"
+          icon="menu"
+          label="Move to another position"
+          @click.stop="dialogStore.open({ type: 'moveAlbum', albumId: album.id })"
+        />
         <div
           v-if="variantCount && variantCount > 0"
           class="album-group-stack-indicator"
@@ -89,6 +96,7 @@ import { usePlaylist } from "@/views/playlist/PlaylistStore";
 const props = defineProps<{
   album: Album | AlbumSimplified;
   canDelete?: boolean;
+  canMove?: boolean;
   canSave?: boolean;
   coverSize?: ImageSize | undefined;
   dragging?: boolean;
@@ -264,7 +272,8 @@ function handleAlbumClick(): void {
 .album.actions-open {
   .play,
   .add,
-  .delete {
+  .delete,
+  .move {
     display: block;
   }
 
@@ -282,7 +291,8 @@ function handleAlbumClick(): void {
   .album:hover {
     .play,
     .add,
-    .delete {
+    .delete,
+    .move {
       display: block;
     }
 
@@ -364,6 +374,13 @@ function handleAlbumClick(): void {
   &.add {
     bottom: 1rem;
     right: 1rem;
+  }
+
+  /* Above the "now playing" corner and the `metas-above` overlay, which sit in the same place */
+  &.move {
+    right: 1rem;
+    top: 1rem;
+    z-index: 4;
   }
 }
 

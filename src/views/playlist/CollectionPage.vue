@@ -9,7 +9,15 @@
         <div class="content">
           <template v-if="playlistStore.filter !== ''">
             <TransitionGroup class="album-list" name="album-shift" tag="div">
-              <Album v-for="item in albumListFiltered" :key="item.id" :album="item" can-delete can-save with-artists />
+              <Album
+                v-for="item in albumListFiltered"
+                :key="item.id"
+                :album="item"
+                can-delete
+                :can-move="canReorder"
+                can-save
+                with-artists
+              />
             </TransitionGroup>
           </template>
           <template v-else-if="topTiers">
@@ -29,6 +37,7 @@
                       :album="item"
                       :rank="rankOf(item.id)"
                       can-delete
+                      :can-move="canReorder"
                       can-save
                       with-artists
                     />
@@ -61,6 +70,7 @@
                       :key="item.id"
                       :album="item"
                       can-delete
+                      :can-move="canReorder"
                       can-save
                       :dragging="isDragging"
                       hover-metas
@@ -89,6 +99,7 @@
                     :key="item.id"
                     :album="item"
                     can-delete
+                    :can-move="canReorder"
                     can-save
                     :dragging="isDragging"
                     hover-metas
@@ -107,7 +118,15 @@
             @end="syncNewPositions"
             @start="isDragging = true"
           >
-            <Album v-for="item in albumList" :key="item.id" :album="item" can-delete can-save with-artists />
+            <Album
+              v-for="item in albumList"
+              :key="item.id"
+              :album="item"
+              can-delete
+              :can-move="canReorder"
+              can-save
+              with-artists
+            />
           </VueDraggable>
         </div>
       </div>
@@ -121,30 +140,24 @@ import { computed, onMounted, ref, watch } from "vue";
 import { VueDraggable } from "vue-draggable-plus";
 
 import { AlbumSimplified } from "@/@types/Album";
-import { NotificationType } from "@/@types/Notification";
-import { instance } from "@/api";
 import Album from "@/components/album/AlbumIndex.vue";
 import { useConfig } from "@/components/config/ConfigStore";
 import Header from "@/components/playlist/PlaylistHeader.vue";
 import TierRow from "@/components/playlist/TierRow.vue";
-import { useSidebar } from "@/components/sidebar/SidebarStore";
 import PageFit from "@/components/ui/PageFit.vue";
 import PageScroller from "@/components/ui/PageScroller.vue";
 import { useCollectionRanking } from "@/composables/useCollectionRanking";
 import { findMove } from "@/helpers/arrayDiff";
 import {
-  buildCollectionDescription,
   displayTierLabel,
   getTierColor,
   getTierLabel,
   groupByTierList,
   splitTopTiers,
-  stripCollectionTags,
   TierList,
   UNSORTED_TIER_LABEL,
 } from "@/helpers/collectionOptions";
 import { computeAutoScrollDelta } from "@/helpers/dragAutoScroll";
-import { notification } from "@/helpers/notifications";
 import { removeDuplicatesAlbums } from "@/helpers/removeDuplicate";
 import { useAuth } from "@/views/auth/AuthStore";
 import { usePlaylist } from "@/views/playlist/PlaylistStore";
@@ -198,12 +211,14 @@ function handleAutoScroll(
 
 const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+const canReorder = computed(() => playlistStore.playlist.owner.id === authStore.me?.id);
+
 const dragOptions = computed(() => ({
   animation: prefersReducedMotion ? 0 : 150,
   // Hold-to-drag on touch only, so a swipe still scrolls; a mouse grabs at once
   delay: 200,
   delayOnTouchOnly: true,
-  disabled: playlistStore.playlist.owner.id !== authStore.me?.id,
+  disabled: !canReorder.value,
   // A few px of slack so a plain click on the cover still opens the album instead of starting a drag
   fallbackTolerance: 4,
   // Card controls stay buttons: no drag from them, and their click still goes through
@@ -279,30 +294,11 @@ function syncTierSizesToDescription(): void {
     ...tier,
     size: tierGroups.value[index]?.length ?? tier.size,
   }));
-  writeTierListDescription(updatedList);
+  playlistStore.updateTierList(updatedList);
 }
 
 function syncTopTiers(): void {
   topTierGroups.value = topTiers.value ? splitTopTiers(albumList.value, topTiers.value) : [[], [], []];
-}
-
-/** Writes an updated tier list to the description (optimistic, background PUT, rolls back on failure). */
-function writeTierListDescription(updatedList: TierList): void {
-  const freeText = stripCollectionTags(playlistStore.playlist.description);
-  const newDescription = buildCollectionDescription(freeText, true, { tiers: updatedList, type: "tierlist" });
-  if (newDescription === playlistStore.playlist.description) return;
-
-  const previousDescription = playlistStore.playlist.description;
-  const sidebarCollection = useSidebar().collections.find((collection) => collection.id === playlistStore.playlist.id);
-  playlistStore.playlist.description = newDescription;
-  if (sidebarCollection) sidebarCollection.description = newDescription;
-  instance()
-    .put(`playlists/${playlistStore.playlist.id}`, { description: newDescription })
-    .catch(() => {
-      playlistStore.playlist.description = previousDescription;
-      if (sidebarCollection) sidebarCollection.description = previousDescription;
-      notification({ msg: "Unable to update the tier list. Please try again.", type: NotificationType.Error });
-    });
 }
 
 watch([albumList, topTiers], syncTopTiers, { immediate: true });
@@ -460,6 +456,15 @@ playlistStore.clean().finally(() => {
  * trois états ci-dessous : est-ce que je la tiens, d'où vient-elle, où peut-elle
  * atterrir.
  */
+
+/*
+ * Sortable only blocks text selection once the drag has started, and
+ * `fallbackTolerance` lets the pointer travel a few px before that: enough for
+ * the browser to begin a selection that then follows the whole gesture.
+ */
+.draggable-grid {
+  user-select: none;
+}
 
 /* stylelint-disable-next-line selector-pseudo-class-no-unknown */
 .draggable-grid :deep(.album) {

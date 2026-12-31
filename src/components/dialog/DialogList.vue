@@ -4,6 +4,7 @@
   <AddSong v-else-if="dialogStore.type === 'addSong'" />
   <AlbumVariants v-else-if="dialogStore.type === 'albumVariants'" can-save />
   <EditPlaylist v-else-if="dialogStore.type === 'editPlaylist'" />
+  <MoveAlbum v-else-if="dialogStore.type === 'moveAlbum'" />
   <PlaylistOptionsDialog v-else-if="dialogStore.type === 'playlistOptions'" />
   <ReleaseFiltersDialog v-else-if="dialogStore.type === 'releaseFilters'" />
   <AddCollection v-else-if="dialogStore.type === 'createCollection'" />
@@ -22,6 +23,7 @@ import AlbumVariants from "@/components/dialog/AlbumVariants.vue";
 import ArtistOptionsDialog from "@/components/dialog/ArtistOptionsDialog.vue";
 import { useDialog } from "@/components/dialog/DialogStore";
 import EditPlaylist from "@/components/dialog/EditPlaylist.vue";
+import MoveAlbum from "@/components/dialog/MoveAlbum.vue";
 import PlaylistOptionsDialog from "@/components/dialog/PlaylistOptionsDialog.vue";
 import ReleaseFiltersDialog from "@/components/dialog/ReleaseFiltersDialog.vue";
 import SearchDialog from "@/components/dialog/SearchDialog.vue";
