@@ -443,6 +443,46 @@ function handleAlbumClick(): void {
 }
 
 /*
+ * Tier list covers get as narrow as 5rem on a phone, where four 44px controls
+ * inset by 1rem pile up and the topmost one takes the taps meant for the
+ * others. One per corner, never wider than half the cover, keeps them apart.
+ */
+@media (pointer: coarse) {
+  .album.hover-metas {
+    .play,
+    .button-action {
+      height: min(50%, var(--action-size));
+      width: min(50%, var(--action-size));
+
+      /* stylelint-disable-next-line selector-pseudo-class-no-unknown */
+      :deep(button) {
+        min-height: 0;
+        min-width: 0;
+      }
+    }
+
+    .play {
+      --play-offset: 0;
+    }
+
+    .add {
+      bottom: 0;
+      right: 0;
+    }
+
+    .delete {
+      left: 0;
+      top: 0;
+    }
+
+    .move {
+      right: 0;
+      top: 0;
+    }
+  }
+}
+
+/*
  * Overlays the info on top of the cover (top edge) instead of growing the card
  * past its own box. Used where downward growth would get clipped by an
  * ancestor's overflow (e.g. a horizontally scrolling row — overflow-x: auto
